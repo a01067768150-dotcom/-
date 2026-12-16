@@ -1,0 +1,47 @@
+name: Stock Monitor
+
+on:
+  schedule:
+    # 평일 한국시간(KST) 09:00 ~ 15:45 사이 15분 간격 실행 (UTC 00:00 ~ 06:45)
+    - cron: "*/15 0-6 * * 1-5"
+  workflow_dispatch:
+    inputs:
+      force_report:
+        description: "조건 미도달 시에도 현재 시세 테스트 메시지 보내기"
+        required: false
+        default: "true"
+
+jobs:
+  monitor:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run price alert
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          FORCE_REPORT: ${{ github.event.inputs.force_report || 'false' }}
+        run: python src/price_alert.py
+
+      - name: Check KIS mock account (if configured)
+        env:
+          KIS_APP_KEY: ${{ secrets.KIS_APP_KEY }}
+          KIS_APP_SECRET: ${{ secrets.KIS_APP_SECRET }}
+          KIS_ACCOUNT_NO: ${{ secrets.KIS_ACCOUNT_NO }}
+        run: python src/kis_trader.py
+
+      - name: Check Kiwoom mock account (if configured)
+        env:
+          KIWOOM_APP_KEY: ${{ secrets.KIWOOM_APP_KEY }}
+          KIWOOM_APP_SECRET: ${{ secrets.KIWOOM_APP_SECRET }}
+        run: python src/kiwoom_trader.py
